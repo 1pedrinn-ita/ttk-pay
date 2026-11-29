@@ -31,21 +31,23 @@ function getApiKey() {
   return key;
 }
 
-function redactForLog(value, key = "") {
+function redactForLog(value, key = "", sensitiveValues = []) {
   if (/api.?key|authorization|secret|token|product.?hash|customer|name|email|document|phone|pix|qr.?code|copy.?paste/i.test(key)) {
     return "[REDACTED]";
   }
-  if (Array.isArray(value)) return value.map((item) => redactForLog(item));
+  if (Array.isArray(value)) return value.map((item) => redactForLog(item, "", sensitiveValues));
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value).map(([entryKey, entryValue]) => [
         entryKey,
-        redactForLog(entryValue, entryKey),
+        redactForLog(entryValue, entryKey, sensitiveValues),
       ])
     );
   }
   if (typeof value === "string") {
-    return value
+    return sensitiveValues
+      .filter((sensitiveValue) => typeof sensitiveValue === "string" && sensitiveValue.length > 0)
+      .reduce((safeValue, sensitiveValue) => safeValue.split(sensitiveValue).join("[REDACTED]"), value)
       .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
       .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[REDACTED_DOCUMENT]")
       .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "[REDACTED_DOCUMENT]")
@@ -110,6 +112,15 @@ async function callElevyPay(url, options = {}) {
         }
       })()
     : options.body;
+  const customer = requestBody && typeof requestBody === "object" ? requestBody.customer : null;
+  const sensitiveLogValues = [
+    process.env.ELEVYPAY_API_KEY,
+    process.env.ELEVYPAY_PRODUCT_HASH,
+    customer?.name,
+    customer?.email,
+    customer?.document,
+    customer?.phone,
+  ];
   console.info("[ElevyPay diagnostic] outbound request", {
     url,
     method: options.method || "GET",
@@ -145,20 +156,35 @@ async function callElevyPay(url, options = {}) {
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    console.error("[ElevyPay diagnostic] response", {
+    const errorMessage = "ElevyPay returned an invalid response";
+    console.error("[ElevyPay response diagnostic]", {
       httpStatus: response.status,
-      bodyFormat: "non-json",
-      bodyLength: text.length,
+      responseBody: redactForLog(text, "", sensitiveLogValues),
+      errorMessage,
+      productHashConfigured: Boolean(process.env.ELEVYPAY_PRODUCT_HASH),
+      productHashLength: process.env.ELEVYPAY_PRODUCT_HASH?.length || 0,
     });
-    throw new Error("ElevyPay returned an invalid response");
+    const error = new Error(errorMessage);
+    error.logMessage = errorMessage;
+    throw error;
   }
-  console.info("[ElevyPay diagnostic] response", {
+  const providerErrorMessage = !response.ok || data.success === false
+    ? data.message || data.error || `ElevyPay HTTP ${response.status}`
+    : null;
+  const safeErrorMessage = providerErrorMessage
+    ? redactForLog(providerErrorMessage, "", sensitiveLogValues)
+    : null;
+  console.info("[ElevyPay response diagnostic]", {
     httpStatus: response.status,
-    body: redactForLog(data),
+    responseBody: redactForLog(data, "", sensitiveLogValues),
+    errorMessage: safeErrorMessage,
+    productHashConfigured: Boolean(process.env.ELEVYPAY_PRODUCT_HASH),
+    productHashLength: process.env.ELEVYPAY_PRODUCT_HASH?.length || 0,
   });
-  if (!response.ok || data.success === false) {
-    const error = new Error(data.message || data.error || `ElevyPay HTTP ${response.status}`);
+  if (providerErrorMessage) {
+    const error = new Error(providerErrorMessage);
     error.statusCode = response.ok ? 502 : 502;
+    error.logMessage = safeErrorMessage;
     throw error;
   }
   return data;
@@ -419,7 +445,7 @@ exports.handler = async function handler(event) {
   } catch (error) {
     console.error("[ElevyPay diagnostic] captured error", {
       name: error.name,
-      message: redactForLog(error.message),
+      message: error.logMessage || redactForLog(error.message),
       statusCode: error.statusCode || null,
     });
     return jsonResponse(error.statusCode || 502, { message: error.message || "ElevyPay request failed" });
