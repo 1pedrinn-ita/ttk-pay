@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <!-- TikTok Pixel Code Start -->
+    <script>
+      !(function (w, d, t) {
+        w.TiktokAnalyticsObject = t;
+        var ttq = (w[t] = w[t] || []);
+        (ttq.methods = [
+          "page",
+          "track",
+          "identify",
+          "instances",
+          "debug",
+          "on",
+          "off",
+          "once",
+          "ready",
+          "alias",
+          "group",
+          "enableCookie",
+          "disableCookie",
+          "holdConsent",
+          "revokeConsent",
+          "grantConsent",
+        ]),
+          (ttq.setAndDefer = function (t, e) {
+            t[e] = function () {
+              t.push([e].concat(Array.prototype.slice.call(arguments, 0)));
+            };
+          });
+        for (var i = 0; i < ttq.methods.length; i++)
+          ttq.setAndDefer(ttq, ttq.methods[i]);
+        (ttq.instance = function (t) {
+          for (var e = ttq._i[t] || [], n = 0; n < ttq.methods.length; n++)
+            ttq.setAndDefer(e, ttq.methods[n]);
+          return e;
+        }),
+          (ttq.load = function (e, n) {
+            var r = "https://analytics.tiktok.com/i18n/pixel/events.js",
+              o = n && n.partner;
+            (ttq._i = ttq._i || {}),
+              (ttq._i[e] = []),
+              (ttq._i[e]._u = r),
+              (ttq._t = ttq._t || {}),
+              (ttq._t[e] = +new Date()),
+              (ttq._o = ttq._o || {}),
+              (ttq._o[e] = n || {});
+            n = document.createElement("script");
+            (n.type = "text/javascript"),
+              (n.async = !0),
+              (n.src = r + "?sdkid=" + e + "&lib=" + t);
+            e = document.getElementsByTagName("script")[0];
+            e.parentNode.insertBefore(n, e);
+          });
+
+        ttq.load("D4O3S73C77U7MI8IQ7KG");
+        ttq.page();
+      })(window, document, "ttq");
+    </script>
+    <!-- TikTok Pixel Code End -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pagamento via PIX</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link href="css/all.min.css" rel="stylesheet" />
+    <script src="js/qrcode.min.js"></script>
+    <link rel="stylesheet" href="css/css.css" />
+    <!-- API centralizada de pagamento -->
+    <script src="../../pagamento/payment-api.js"></script>
+    <style>
+      /* Estilos para indicador de verificação de pagamento */
+      .payment-status {
+        margin-top: 20px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        border-left: 4px solid #007bff;
+      }
+
+      .status-content {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .status-icon {
+        font-size: 24px;
+        color: #007bff;
+      }
+
+      .status-text {
+        flex: 1;
+      }
+
+      .status-title {
+        margin: 0;
+        font-weight: 600;
+        color: #333;
+        font-size: 16px;
+      }
+
+      .status-subtitle {
+        margin: 5px 0 0 0;
+        font-size: 14px;
+        color: #666;
+      }
+
+      .payment-status .fa-check-circle {
+        color: #28a745;
+      }
+    </style>
+    <script
+      src="js/utm-handler.js"
+      data-token="634f51e3-ed49-43e9-9e73-94d196bba475"
+      data-click-id-param="click_id"
+    ></script>
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <!-- Substitua o src pela URL do seu logo -->
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 118 42"
+          width="118"
+          height="42"
+        >
+          <path
+            fill="#25F4EE"
+            d="M9.875 16.842v-1.119A8.836 8.836 0 008.7 15.64c-4.797-.006-8.7 3.9-8.7 8.707a8.706 8.706 0 003.718 7.135A8.675 8.675 0 011.38 25.55c0-4.737 3.794-8.598 8.495-8.707z"
+          ></path>
+          <path
+            fill="#25F4EE"
+            d="M10.086 29.526c2.14 0 3.89-1.707 3.967-3.83l.006-18.968h3.463a6.78 6.78 0 01-.11-1.202h-4.726l-.006 18.969a3.978 3.978 0 01-3.967 3.829 3.93 3.93 0 01-1.846-.46 3.949 3.949 0 003.22 1.662zM23.992 13.166v-1.055a6.506 6.506 0 01-3.583-1.068 6.571 6.571 0 003.583 2.123z"
+          ></path>
+          <path
+            fill="#FE2C55"
+            d="M20.409 11.043a6.54 6.54 0 01-1.616-4.315h-1.265a6.557 6.557 0 002.88 4.316zM8.706 20.365a3.98 3.98 0 00-3.973 3.976c0 1.528.869 2.858 2.134 3.523a3.936 3.936 0 01-.754-2.321 3.98 3.98 0 013.973-3.976c.409 0 .805.07 1.175.185v-4.833a8.837 8.837 0 00-1.175-.083c-.07 0-.134.006-.204.006v3.708a3.999 3.999 0 00-1.176-.185z"
+          ></path>
+          <path
+            fill="#FE2C55"
+            d="M23.992 13.166v3.676c-2.453 0-4.727-.786-6.58-2.116v9.621c0 4.802-3.902 8.714-8.706 8.714a8.669 8.669 0 01-4.988-1.579 8.69 8.69 0 006.368 2.781c4.797 0 8.707-3.906 8.707-8.714v-9.621a11.25 11.25 0 006.579 2.116v-4.73c-.48 0-.94-.052-1.38-.148z"
+          ></path>
+          <path
+            fill="black"
+            d="M17.413 24.348v-9.622a11.251 11.251 0 006.58 2.116v-3.676a6.571 6.571 0 01-3.584-2.123 6.61 6.61 0 01-2.888-4.315H14.06l-.006 18.968a3.978 3.978 0 01-3.967 3.83A3.99 3.99 0 016.86 27.87a3.991 3.991 0 01-2.133-3.523A3.98 3.98 0 018.7 20.372c.409 0 .805.07 1.175.185v-3.708c-4.701.103-8.495 3.964-8.495 8.701 0 2.29.888 4.373 2.338 5.933a8.669 8.669 0 004.988 1.58c4.798 0 8.707-3.913 8.707-8.714zM30.048 13.179h14.774l-1.354 4.232h-3.832v15.644h-4.778V17.41l-4.804.006-.006-4.238zM69.032 13.179h15.12l-1.355 4.232h-4.17v15.644h-4.785V17.41l-4.804.006-.006-4.238zM45.73 19.502h4.733v13.553h-4.708l-.026-13.553zM52.347 13.128h4.733v9.257l4.689-4.61h5.646l-5.934 5.76 6.644 9.52h-5.213l-4.433-6.598-1.405 1.362v5.236H52.34V13.128h.006zM102.49 13.128h4.734v9.257l4.688-4.61h5.647l-5.934 5.76 6.643 9.52h-5.206l-4.433-6.598-1.405 1.362v5.236h-4.734V13.128zM48.093 17.954a2.384 2.384 0 002.382-2.384 2.384 2.384 0 10-2.382 2.384z"
+          ></path>
+          <path
+            fill="#25F4EE"
+            d="M83.544 24.942a8.112 8.112 0 017.474-8.087 8.748 8.748 0 00-.709-.026c-4.478 0-8.106 3.631-8.106 8.113 0 4.482 3.628 8.113 8.106 8.113.21 0 .498-.013.71-.026-4.178-.326-7.475-3.823-7.475-8.087z"
+          ></path>
+          <path
+            fill="#FE2C55"
+            d="M92.858 16.83c-.217 0-.505.012-.716.025a8.111 8.111 0 017.468 8.087 8.112 8.112 0 01-7.468 8.087c.211.02.499.026.716.026 4.478 0 8.106-3.631 8.106-8.113 0-4.482-3.628-8.113-8.106-8.113z"
+          ></path>
+          <path
+            fill="black"
+            d="M91.58 28.887a3.94 3.94 0 01-3.94-3.945 3.94 3.94 0 117.882 0c0 2.18-1.77 3.945-3.942 3.945zm0-12.058c-4.477 0-8.106 3.631-8.106 8.113 0 4.482 3.629 8.113 8.106 8.113 4.478 0 8.106-3.631 8.106-8.113 0-4.482-3.628-8.113-8.106-8.113z"
+          ></path>
+        </svg>
+        <div class="header-subtitle">
+          Transação rápida, segura e sem complicação
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="payment-container">
+        <div class="security-badge">
+          <i class="fas fa-lock"></i>
+          <span>Ambiente Seguro</span>
+        </div>
+
+        <div id="loading" class="loading">
+          <div class="spinner"></div>
+          <p>Gerando QRCode para pagamento...</p>
+        </div>
+
+        <div id="payment-content" style="display: none">
+          <div class="qrcode-container">
+            <h2 class="section-title">
+              <i class="fas fa-mobile-alt"></i>
+              Escaneie o QRCode abaixo
+            </h2>
+            <div id="qrcode"></div>
+            <!-- Fallback com QuickChart -->
+            <img id="qrcode-img" style="display: none" alt="QR Code PIX" />
+          </div>
+
+          <div class="copy-section">
+            <h2 class="section-title">
+              <i class="far fa-copy"></i>
+              Ou copie o código PIX
+            </h2>
+            <div class="input-group">
+              <input type="text" id="pix-code" readonly="" />
+              <button class="copy-btn" id="copy-btn">
+                <i class="far fa-copy"></i>
+                <span>Copiar</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="payment-info">
+            <div class="info-item">
+              <span class="info-label">
+                <i class="fas fa-money-bill-wave"></i>
+                Valor:
+              </span>
+              <span id="amount">R$ 0,00</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">
+                <i class="far fa-clock"></i>
+                Válido até:
+              </span>
+              <span id="expiration">--/--/---- --:--</span>
+            </div>
+          </div>
+
+          <div class="trust-badges">
+            <div class="trust-badge">
+              <i class="fas fa-shield-alt text-success"></i>
+              <span>Pagamento Seguro</span>
+            </div>
+            <div class="trust-badge">
+              <i class="fas fa-bolt"></i>
+              <span>Transação Instantânea</span>
+            </div>
+            <div class="trust-badge">
+              <i class="fas fa-headset"></i>
+              <span>Suporte 24/7</span>
+            </div>
+          </div>
+
+          <!-- Indicador de verificação de pagamento -->
+          <div id="payment-status" class="payment-status" style="display: none">
+            <div class="status-content">
+              <div class="status-icon">
+                <i class="fas fa-spinner fa-spin"></i>
+              </div>
+              <div class="status-text">
+                <p class="status-title">
+                  Aguardando confirmação do pagamento...
+                </p>
+                <p class="status-subtitle" id="status-subtitle">
+                  Verificando a cada 8 segundos
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="error-message"
+          class="error-message"
+          style="display: none"
+        ></div>
+      </div>
+    </div>
+
+    <script>
+      // Variáveis globais
+      let transactionId = null;
+      let checkPaymentInterval = null;
+      let retryCount = 0;
+      const maxRetries = 3;
+      const retryDelay = 2000; // 2 segundos
+
+      // Função para extrair parâmetros UTM da URL
+      function getUtmParams() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const utmParams = {};
+
+        const utmFields = [
+          "utm_source",
+          "utm_medium",
+          "utm_campaign",
+          "utm_term",
+          "utm_content",
+          "click_id",
+          "fbclid",
+          "gclid",
+          "msclkid",
+          "ttclid",
+        ];
+
+        utmFields.forEach((param) => {
+          if (urlParams.has(param)) {
+            utmParams[param] = urlParams.get(param);
+          }
+        });
+
+        // Salva UTM params no localStorage para preservar após redirecionamentos
+        // Especialmente importante para ttclid
+        if (Object.keys(utmParams).length > 0) {
+          try {
+            localStorage.setItem("utm_params", JSON.stringify(utmParams));
+          } catch (e) {
+            console.warn("⚠️ Erro ao salvar UTM params no localStorage:", e);
+          }
+        }
+
+        return utmParams;
+      }
+
+      // Função para gerar CPF válido
+      function gerarCPF() {
+        let cpf = "";
+        for (let i = 0; i < 9; i++) {
+          cpf += Math.floor(Math.random() * 10);
+        }
+
+        // Cálculo do primeiro dígito verificador
+        let soma = 0;
+        for (let i = 0; i < 9; i++) {
+          soma += parseInt(cpf.charAt(i)) * (10 - i);
+        }
+        let resto = 11 - (soma % 11);
+        let dv1 = resto > 9 ? 0 : resto;
+        cpf += dv1;
+
+        // Cálculo do segundo dígito verificador
+        soma = 0;
+        for (let i = 0; i < 10; i++) {
+          soma += parseInt(cpf.charAt(i)) * (11 - i);
+        }
+        resto = 11 - (soma % 11);
+        let dv2 = resto > 9 ? 0 : resto;
+        cpf += dv2;
+
+        return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+      }
+
+      // Função para gerar nome fictício
+      function gerarNome() {
+        const nomes = [
+          "Joao",
+          "Maria",
+          "Pedro",
+          "Ana",
+          "Carlos",
+          "Mariana",
+          "Lucas",
+          "Juliana",
+          "Fernando",
+          "Patricia",
+        ];
+        const sobrenomes = [
+          "Silva",
+          "Santos",
+          "Oliveira",
+          "Souza",
+          "Rodrigues",
+          "Ferreira",
+          "Alves",
+          "Pereira",
+          "Gomes",
+          "Martins",
+        ];
+
+        const nome = nomes[Math.floor(Math.random() * nomes.length)];
+        const sobrenome1 =
+          sobrenomes[Math.floor(Math.random() * sobrenomes.length)];
+        const sobrenome2 =
+          sobrenomes[Math.floor(Math.random() * sobrenomes.length)];
+
+        return `${nome} ${sobrenome1} ${sobrenome2}`;
+      }
+
+      // Função para gerar e-mail válido
+      function gerarEmail(nome) {
+        const provedores = [
+          "gmail.com",
+          "hotmail.com",
+          "outlook.com",
+          "yahoo.com.br",
+          "icloud.com",
+        ];
+        const nomeFormatado = nome.toLowerCase().replace(/\s+/g, ".");
+        const provedor =
+          provedores[Math.floor(Math.random() * provedores.length)];
+        return `${nomeFormatado}@${provedor}`;
+      }
+
+      // Função para gerar telefone válido
+      function gerarTelefone() {
+        const ddd = ["11", "21", "31", "41", "51", "61", "71", "81", "91"];
+        const num = Math.floor(10000000 + Math.random() * 90000000);
+        return `${ddd[Math.floor(Math.random() * ddd.length)]}9${num
+          .toString()
+          .substring(1)}`;
+      }
+
+      // Variável global para paymentId
+      let paymentId = null;
+
+      // Função para verificar o status do pagamento
+      // Usa a API centralizada (payment-api.js)
+      function verificarPagamento(idTransacao) {
+        // Usa a função global da API centralizada
+        if (typeof window.verifyPayment === "function") {
+          return window.verifyPayment(idTransacao, paymentId);
+        }
+
+        // Fallback caso a API não esteja carregada
+        console.warn("⚠️ Payment API não carregada, usando fallback");
+        return fetch("../../pagamento/verifyPayment.php", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ id: idTransacao }),
+        })
+          .then((response) => {
+            if (!response.ok) {
+              return response.text().then((text) => {
+                throw new Error(`HTTP ${response.status}: ${text}`);
+              });
+            }
+            return response.json();
+          })
+          .catch((error) => {
+            console.error("Erro ao verificar pagamento:", error);
+            throw error;
+          });
+      }
+
+      // Função auxiliar para verificar se está pago
+      // Verifica diretamente os dados para evitar recursão
+      function checkIfPaid(data) {
+        // Verifica diretamente os dados (evita recursão)
+        if (
+          data.paid === true ||
+          data.status === "completed" ||
+          data.status === "COMPLETED" ||
+          data.status === "paid" ||
+          data.status === "PAID" ||
+          data.status === "approved" ||
+          data.status === "APPROVED" ||
+          data.status === "confirmado" ||
+          data.status === "CONFIRMADO" ||
+          data.status === "aprovado" ||
+          data.status === "APROVADO" ||
+          data.status === "pago" ||
+          data.status === "PAGO"
+        ) {
+          return true;
+        }
+
+        // Retorna false se não estiver pago
+        return false;
+      }
+
+      // Função para atualizar o status visual
+      function updatePaymentStatus(data, statusSubtitle) {
+        if (!statusSubtitle) return;
+        const now = new Date().toLocaleTimeString("pt-BR");
+        if (data.paid === true || checkIfPaid(data)) {
+          statusSubtitle.textContent = `✅ Pagamento confirmado! Redirecionando...`;
+          statusSubtitle.style.color = "#28a745";
+        } else {
+          statusSubtitle.textContent = `Última verificação: ${now} - Status: ${
+            data.status || "pendente"
+          }`;
+        }
+      }
+
+      // Função para lidar com pagamento confirmado
+      function handlePaymentConfirmed(idTransacao) {
+        console.log("🎉 Pagamento confirmado! Redirecionando...", idTransacao);
+        const statusElement = document.getElementById("payment-status");
+        if (statusElement) {
+          statusElement.innerHTML = `
+            <div class="status-content">
+              <div class="status-icon" style="color: #28a745;">
+                <i class="fas fa-check-circle"></i>
+              </div>
+              <div class="status-text">
+                <p class="status-title" style="color: #28a745;">Pagamento confirmado!</p>
+                <p class="status-subtitle">Redirecionando...</p>
+              </div>
+            </div>
+          `;
+        }
+
+        // Disparar evento Purchase do TikTok Pixel
+        if (typeof window.trackTikTokPurchase === "function") {
+          const cliente = getClienteData();
+          const defaultEmail = "fabioonofre81@gmail.com";
+          const defaultPhone = "84996733457";
+          const defaultName = "Fábio Onofre de Oliveira";
+          const defaultDocument = "08993537461";
+          // Valor padrão do upsell10 (R$ 5,00)
+          const valor = 5.0;
+
+          window.trackTikTokPurchase({
+            transactionId: idTransacao,
+            amount: valor,
+            customer: {
+              email: cliente.email || defaultEmail,
+              phone: cliente.telefone || defaultPhone,
+              name: cliente.nome || defaultName,
+              document: cliente.documento || defaultDocument,
+            },
+            contentId: "tiktokpay_upsell10",
+          });
+        }
+
+        const utmParams = getUtmParams();
+        const utmString = new URLSearchParams(utmParams).toString();
+        // upsell10 é o último, pode redirecionar para uma página de sucesso ou manter na mesma página
+        const redirectUrl =
+          "../index.html" + (utmString ? "?" + utmString : "");
+        setTimeout(() => {
+          window.location.href = redirectUrl;
+        }, 1500);
+      }
+
+      // Função para iniciar a verificação periódica
+      function iniciarVerificacaoPagamento(idTransacao) {
+        console.log("🔍 Iniciando verificação de pagamento para:", idTransacao);
+
+        // Mostra o indicador de verificação
+        const statusElement = document.getElementById("payment-status");
+        const statusSubtitle = document.getElementById("status-subtitle");
+        if (statusElement) {
+          statusElement.style.display = "block";
+        }
+
+        // Primeira verificação imediata
+        verificarPagamento(idTransacao)
+          .then((data) => {
+            console.log("✅ Primeira verificação:", data);
+            updatePaymentStatus(data, statusSubtitle);
+
+            if (checkIfPaid(data)) {
+              handlePaymentConfirmed(idTransacao);
+              return;
+            }
+
+            // Continua verificando a cada 8 segundos
+            checkPaymentInterval = setInterval(() => {
+              verificarPagamento(idTransacao)
+                .then((data) => {
+                  console.log("🔄 Verificando pagamento:", data);
+                  updatePaymentStatus(data, statusSubtitle);
+
+                  if (checkIfPaid(data)) {
+                    clearInterval(checkPaymentInterval);
+                    handlePaymentConfirmed(idTransacao);
+                  }
+                })
+                .catch((error) => {
+                  console.error("❌ Erro na verificação:", error);
+                  if (statusSubtitle) {
+                    statusSubtitle.textContent =
+                      "Erro ao verificar. Tentando novamente...";
+                  }
+                });
+            }, 8000);
+          })
+          .catch((error) => {
+            console.error("❌ Erro na primeira verificação:", error);
+            if (statusSubtitle) {
+              statusSubtitle.textContent =
+                "Erro ao verificar. Tentando novamente...";
+            }
+            // Tenta novamente após 8 segundos mesmo com erro
+            checkPaymentInterval = setInterval(() => {
+              verificarPagamento(idTransacao)
+                .then((data) => {
+                  console.log("🔄 Verificando pagamento:", data);
+                  updatePaymentStatus(data, statusSubtitle);
+
+                  if (checkIfPaid(data)) {
+                    clearInterval(checkPaymentInterval);
+                    handlePaymentConfirmed(idTransacao);
+                  }
+                })
+                .catch((error) => {
+                  console.error("❌ Erro na verificação:", error);
+                });
+            }, 8000);
+          });
+      }
+
+      // Função para exibir mensagens de erro
+      function showError(message) {
+        document.getElementById("loading").style.display = "none";
+        const errorElement = document.getElementById("error-message");
+        errorElement.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+        errorElement.style.display = "block";
+      }
+
+      // Função para gerar os dados do PIX
+      function generatePixData() {
+        const nome = gerarNome();
+        const cpf = gerarCPF();
+        const telefone = gerarTelefone();
+        const email = gerarEmail(nome);
+
+        return {
+          name: nome,
+          email: email,
+          cpf: cpf.replace(/\D/g, ""),
+          phone: telefone,
+          amount: 1457,
+          item_title: "Conversão em Saldo Duplicado",
+          utmQuery: JSON.stringify(getUtmParams()),
+          referrerUrl: document.referrer || window.location.href,
+        };
+      }
+
+      // Função para obter dados do cliente (do localStorage ou gerar)
+      function getClienteData() {
+        let clienteNome = null;
+        let clienteEmail = null;
+        let clienteDocumento = null;
+
+        try {
+          const storedData = localStorage.getItem("userPixData");
+          if (storedData) {
+            const formData = JSON.parse(storedData);
+            clienteNome = formData.nome || null;
+            if (formData.tipoChave === "CPF" && formData.chavePix) {
+              clienteDocumento = formData.chavePix.replace(/\D/g, "");
+            }
+          }
+        } catch (e) {
+          console.error("Erro ao ler localStorage:", e);
+        }
+
+        if (!clienteNome) {
+          clienteNome = gerarNome();
+        }
+
+        if (!clienteEmail) {
+          clienteEmail = gerarEmail(clienteNome);
+        }
+
+        if (!clienteDocumento) {
+          clienteDocumento = gerarCPF().replace(/\D/g, "");
+        }
+
+        // Gera telefone se não tiver
+        const clienteTelefone = gerarTelefone();
+
+        return {
+          nome: clienteNome,
+          email: clienteEmail,
+          documento: clienteDocumento,
+          telefone: clienteTelefone,
+        };
+      }
+
+      // Função para processar o PIX quando gerado com sucesso
+      function handlePixSuccess(data) {
+        console.log("Dados recebidos do servidor:", data);
+
+        // Extrai dados da nova estrutura da API Railway
+        transactionId = data.transactionId || null;
+        paymentId = null; // Nova API não usa paymentId
+
+        console.log("📝 IDs extraídos:", {
+          transactionId: transactionId,
+        });
+
+        if (!transactionId) {
+          console.error("⚠️ ATENÇÃO: transactionId não encontrado!", data);
+        }
+
+        // Salva utmQuery para recuperar depois no webhook
+        if (transactionId) {
+          const utmParams = getUtmParams();
+          const utmQuery = JSON.stringify(utmParams);
+
+          fetch("../../pagamento/save-utm-query.php", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              transactionId: transactionId,
+              utmQuery: utmQuery,
+            }),
+          }).catch((err) => {
+            console.error("Erro ao salvar utmQuery:", err);
+            // Não interrompe o fluxo se falhar
+          });
+        }
+
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("payment-content").style.display = "block";
+
+        // Formata o valor (já vem em reais)
+        const valor = 5.0; // Valor fixo para este pagamento
+        const amount = valor.toLocaleString("pt-BR", {
+          style: "currency",
+          currency: "BRL",
+        });
+        document.getElementById("amount").textContent = amount;
+
+        // Formata a data de expiração (fallback: 2 dias a partir de agora)
+        const expirationDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+        const formattedDate = expirationDate.toLocaleString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        document.getElementById("expiration").textContent = formattedDate;
+
+        // Preenche o código PIX
+        const pixQrCode = data.pixQrCode || data.pixCode || "";
+        const pixCopyPaste = data.pixCode || "";
+        document.getElementById("pix-code").value = pixCopyPaste;
+
+        // Gera o QRCode
+        if (pixQrCode && pixQrCode.startsWith("data:image")) {
+          const qrcodeImg = document.getElementById("qrcode-img");
+          qrcodeImg.src = pixQrCode;
+          qrcodeImg.style.display = "block";
+          document.getElementById("qrcode").style.display = "none";
+        } else if (pixQrCode) {
+          // Usa a biblioteca QRCode para gerar o QR Code
+          const qrcodeElement = document.getElementById("qrcode");
+          qrcodeElement.innerHTML = ""; // Limpa conteúdo anterior
+
+          QRCode.toCanvas(
+            qrcodeElement,
+            pixQrCode,
+            {
+              width: 200,
+              margin: 2,
+              color: {
+                dark: "#000000",
+                light: "#ffffff",
+              },
+            },
+            function (error) {
+              if (error) {
+                console.error("Erro ao gerar QRCode:", error);
+                const qrcodeImg = document.getElementById("qrcode-img");
+                qrcodeImg.src = `https://quickchart.io/qr?text=${encodeURIComponent(
+                  pixQrCode
+                )}&size=200`;
+                qrcodeImg.style.display = "block";
+                qrcodeElement.style.display = "none";
+              }
+            }
+          );
+        } else {
+          showError("QR Code não encontrado na resposta do servidor.");
+          return;
+        }
+
+        // Configura o botão de copiar
+        const copyBtn = document.getElementById("copy-btn");
+        const newCopyBtn = copyBtn.cloneNode(true);
+        copyBtn.parentNode.replaceChild(newCopyBtn, copyBtn);
+
+        newCopyBtn.addEventListener("click", function () {
+          const pixCode = document.getElementById("pix-code");
+          pixCode.select();
+          pixCode.setSelectionRange(0, 99999);
+          document.execCommand("copy");
+
+          newCopyBtn.innerHTML =
+            '<i class="fas fa-check"></i> <span>Copiado!</span>';
+          newCopyBtn.classList.add("copied");
+
+          setTimeout(function () {
+            newCopyBtn.innerHTML =
+              '<i class="far fa-copy"></i> <span>Copiar</span>';
+            newCopyBtn.classList.remove("copied");
+          }, 2000);
+        });
+
+        if (transactionId) {
+          console.log(
+            "✅ Iniciando verificação com transactionId:",
+            transactionId
+          );
+
+          // Disparar evento InitiateCheckout do TikTok Pixel
+          if (typeof window.trackTikTokInitiateCheckout === "function") {
+            const cliente = getClienteData();
+            // Dados padrão se faltar informação
+            const defaultEmail = "fabioonofre81@gmail.com";
+            const defaultPhone = "84996733457";
+            const defaultName = "Fábio Onofre de Oliveira";
+            const defaultDocument = "08993537461";
+
+            window.trackTikTokInitiateCheckout({
+              transactionId: transactionId,
+              amount: valor,
+              customer: {
+                email: cliente.email || defaultEmail,
+                phone: cliente.telefone || defaultPhone,
+                name: cliente.nome || defaultName,
+                document: cliente.documento || defaultDocument,
+              },
+              contentId: "tiktokpay_upsell10",
+            });
+          }
+
+          iniciarVerificacaoPagamento(transactionId);
+        } else {
+          console.error(
+            "❌ ERRO: transactionId não definido! Não é possível iniciar verificação."
+          );
+        }
+      }
+
+      // Função para converter UTM params para query string
+      function utmParamsToQueryString(utmParams) {
+        const params = new URLSearchParams();
+        Object.keys(utmParams).forEach((key) => {
+          if (utmParams[key]) {
+            params.append(key, utmParams[key]);
+          }
+        });
+        return params.toString();
+      }
+
+      // Função para tentar gerar o PIX com retentativas
+      function tryGeneratePix(retryCount = 0) {
+        const cliente = getClienteData();
+        const valor = 5.0; // Valor em reais (R$ 5,00)
+
+        // Captura utmQuery com ttclid e outros parâmetros de tracking
+        const utmParams = getUtmParams();
+        const utmString = utmParamsToQueryString(utmParams);
+
+        const paymentData = window.elevypayBuildPaymentPayload({
+          amount: valor,
+          title: "Imposto sobre Operações Financeiras (IOF)",
+          client: {
+            name: cliente.nome,
+            document: cliente.documento,
+            email: cliente.email,
+            phone: cliente.telefone,
+          },
+          utmString: utmString,
+        });
+
+        const createPix = window.elevypayCreatePixPayment;
+        const normalize = window.normalizeElevyPayPixResponse;
+
+        createPix.call(window, paymentData)
+          .then((data) => {
+            const normalized = normalize ? normalize(data) : data;
+
+            if (normalized.pixCode && normalized.transactionId) {
+              handlePixSuccess(normalized);
+            } else {
+              showError(
+                data?.message ||
+                  data?.errorDescription ||
+                  "Erro ao gerar o PIX. Tente novamente..."
+              );
+            }
+          })
+          .catch((error) => {
+            console.error("Erro ao gerar PIX:", error);
+            showError("Erro ao gerar o PIX. Tente novamente...");
+          });
+      }
+
+      // Quando o DOM estiver carregado
+      document.addEventListener("DOMContentLoaded", function () {
+        // Salva parâmetros UTM da URL no localStorage (especialmente ttclid)
+        // Isso garante que o ttclid esteja disponível mesmo após redirecionamentos
+        getUtmParams();
+
+        // Inicia o processo de geração do PIX
+        tryGeneratePix();
+      });
+    </script>
+  </body>
+</html>

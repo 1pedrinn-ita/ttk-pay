@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.netlify/
+ping_response.txt
+response.json
+pagamento/utm_queries.json
