@@ -53,9 +53,98 @@
     baseUrl: "/.netlify/functions/elevypay",
     defaultAmountCents: 1990,
   };
+  const ACTIVE_CHECKOUT_KEY = "elevypay:active-checkout";
+  let checkoutLockPromise = null;
 
   function getElevyPayProxyUrl() {
     return ELEVYPAY_CONFIG.baseUrl;
+  }
+
+  function readStoredOrder(key) {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "null");
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStoredOrder(key, order) {
+    try {
+      localStorage.setItem(key, JSON.stringify(order));
+      return true;
+    } catch (error) {
+      console.warn("Não foi possível persistir o pedido PIX neste navegador.", error);
+      return false;
+    }
+  }
+
+  async function withCheckoutLock(callback) {
+    if (window.navigator?.locks?.request) {
+      return window.navigator.locks.request("elevypay-active-checkout", callback);
+    }
+
+    while (checkoutLockPromise) await checkoutLockPromise;
+    let releaseLock;
+    checkoutLockPromise = new Promise((resolve) => {
+      releaseLock = resolve;
+    });
+    try {
+      return await callback();
+    } finally {
+      releaseLock();
+      checkoutLockPromise = null;
+    }
+  }
+
+  async function requestCheckoutSession() {
+    const response = await fetch(getElevyPayProxyUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "checkout-session" }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.checkout_session_id) {
+      throw new Error(payload.message || `HTTP ${response.status}`);
+    }
+    return { checkout_session_id: payload.checkout_session_id, terminal: false };
+  }
+
+  async function getActiveCheckout() {
+    return withCheckoutLock(async () => {
+      const activeCheckout = readStoredOrder(ACTIVE_CHECKOUT_KEY);
+      if (activeCheckout?.checkout_session_id && !activeCheckout.terminal) {
+        return activeCheckout;
+      }
+
+      const newCheckout = await requestCheckoutSession();
+      if (!writeStoredOrder(ACTIVE_CHECKOUT_KEY, newCheckout)) {
+        throw new Error("Não foi possível salvar a sessão de pagamento neste navegador.");
+      }
+      return newCheckout;
+    });
+  }
+
+  async function rotateCheckoutSession(currentSessionId) {
+    return withCheckoutLock(async () => {
+      let activeCheckout = readStoredOrder(ACTIVE_CHECKOUT_KEY);
+      if (
+        activeCheckout?.checkout_session_id &&
+        activeCheckout.checkout_session_id !== currentSessionId &&
+        !activeCheckout.terminal
+      ) {
+        return activeCheckout;
+      }
+
+      if (activeCheckout) {
+        activeCheckout.terminal = true;
+        writeStoredOrder(ACTIVE_CHECKOUT_KEY, activeCheckout);
+      }
+      activeCheckout = await requestCheckoutSession();
+      if (!writeStoredOrder(ACTIVE_CHECKOUT_KEY, activeCheckout)) {
+        throw new Error("Não foi possível salvar a sessão de pagamento neste navegador.");
+      }
+      return activeCheckout;
+    });
   }
 
   window.ELEVYPAY_CONFIG = ELEVYPAY_CONFIG;
@@ -64,6 +153,7 @@
     amount,
     title,
     client,
+    utmString = "",
   }) {
     const normalizedAmount = Number(amount ?? ELEVYPAY_CONFIG.defaultAmountCents / 100);
     const value = Number(Number(normalizedAmount || 0).toFixed(2));
@@ -72,7 +162,6 @@
     const payloadBody = {
       amount: amountInCents,
       description: title || "Pagamento",
-      reference: reference,
       customer: {
         name: client?.name || "Cliente",
         document: (client?.document || "00000000000").replace(/\D/g, ""),
@@ -96,29 +185,51 @@
   };
 
   window.elevypayCreatePixPayment = async function (paymentData) {
-    const response = await fetch(getElevyPayProxyUrl(), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(paymentData),
-    });
+    let activeCheckout = await getActiveCheckout();
+    let mismatchRetried = false;
 
-    const contentType = response.headers.get("content-type") || "";
-    const payload = contentType.includes("application/json")
-      ? await response.json()
-      : await response.text();
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      const paymentRequest = {
+        ...paymentData,
+        checkout_session_id: activeCheckout.checkout_session_id,
+      };
+      const response = await fetch(getElevyPayProxyUrl(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(paymentRequest),
+      });
 
-    if (!response.ok) {
-      throw new Error(
-        payload?.message ||
-          payload?.errorDescription ||
-          payload?.details?.message ||
-          `HTTP ${response.status}`
-      );
+      const contentType = response.headers.get("content-type") || "";
+      const payload = contentType.includes("application/json")
+        ? await response.json()
+        : await response.text();
+
+      if (response.status === 202 && payload?.status === "creating") {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      if (response.status === 409 && payload?.code === "CHECKOUT_SESSION_MISMATCH" && !mismatchRetried) {
+        activeCheckout = await rotateCheckoutSession(activeCheckout.checkout_session_id);
+        mismatchRetried = true;
+        continue;
+      }
+      if (!response.ok) {
+        throw new Error(
+          payload?.message || payload?.errorDescription || payload?.details?.message || `HTTP ${response.status}`
+        );
+      }
+
+      const order = readStoredOrder(ACTIVE_CHECKOUT_KEY) || activeCheckout;
+      order.checkout_session_id = activeCheckout.checkout_session_id;
+      order.response = payload;
+      order.transaction_id = payload.transaction_id || payload.transactionId || payload.id;
+      order.pix_code = payload.pix_code || payload.pixCode || payload.qr_code || payload.qrCode;
+      order.pix_qr_code = payload.pix_qr_code || payload.pixQrCode || "";
+      writeStoredOrder(ACTIVE_CHECKOUT_KEY, order);
+      return payload;
     }
 
-    return payload;
+    throw new Error("A cobrança PIX deste pedido ainda está sendo criada. Tente novamente em instantes.");
   };
 
   window.elevypayGetTransaction = async function (transactionId) {
@@ -149,6 +260,20 @@
       );
     }
 
+    const status = String(payload?.status || "").toLowerCase();
+    if (["approved", "failed", "expired", "canceled", "cancelled", "rejected", "declined", "refunded"].includes(status)) {
+      try {
+        const order = readStoredOrder(ACTIVE_CHECKOUT_KEY);
+        if (
+          order && String(order.transaction_id) === String(transactionId)
+        ) {
+          order.terminal = true;
+          writeStoredOrder(ACTIVE_CHECKOUT_KEY, order);
+        }
+      } catch (error) {
+        console.warn("Não foi possível atualizar o pedido PIX local.", error);
+      }
+    }
     return payload;
   };
 

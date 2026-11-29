@@ -1,7 +1,16 @@
+const { createHash, randomUUID } = require("crypto");
 const API_BASE_URL = "https://app.elevypay.com/api/v1";
 const STORE_ID = 220;
-const VALID_STATUSES = new Set(["pending", "approved", "refunded", "failed"]);
-const { getOrder, saveOrder } = require("./elevypay-order-store");
+const VALID_STATUSES = new Set([
+  "pending", "approved", "refunded", "failed", "expired", "canceled", "cancelled", "rejected", "declined",
+]);
+const {
+  getOrder,
+  getOrderByIdWithMetadata,
+  reserveOrder,
+  createCheckoutSession: createCheckoutSessionRecord,
+  saveOrder,
+} = require("./elevypay-order-store");
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "Content-Type",
@@ -91,6 +100,56 @@ function validatePayment(payload) {
   return { amount: payload.amount, description, customer: { name, email, document, phone } };
 }
 
+async function createCheckoutSession() {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const checkoutSessionId = randomUUID();
+    const session = {
+      checkout_session_id: checkoutSessionId,
+      order_id: checkoutSessionId,
+      status: "created",
+      created_at: new Date().toISOString(),
+    };
+    const result = await createCheckoutSessionRecord(session);
+    if (result.modified) {
+      return jsonResponse(201, { checkout_session_id: checkoutSessionId });
+    }
+  }
+  return jsonResponse(503, { message: "Could not allocate a checkout session" });
+}
+
+function getCustomerFingerprint(customer) {
+  const identity = `${customer.document}:${customer.email.toLowerCase()}`;
+  return createHash("sha256").update(identity).digest("hex");
+}
+
+function isReservationExpired(order) {
+  const createdAt = Date.parse(order.created_at || "");
+  return !Number.isFinite(createdAt) || Date.now() - createdAt > 2 * 60 * 1000;
+}
+
+function getReusablePayment(order) {
+  if (order.transaction_id && order.pix_code && order.pix_qr_code) {
+    return jsonResponse(200, {
+      transaction_id: order.transaction_id,
+      pix_code: order.pix_code,
+      pix_qr_code: order.pix_qr_code,
+      status: order.status,
+      reused: true,
+    });
+  }
+  if (order.transaction_id) {
+    const createdAt = Date.parse(order.created_at || "");
+    if (Number.isFinite(createdAt) && Date.now() - createdAt > 2 * 60 * 1000) {
+      return jsonResponse(502, {
+        code: "PIX_DETAILS_UNAVAILABLE",
+        transaction_id: order.transaction_id,
+        message: "ElevyPay created the transaction but PIX details are unavailable",
+      });
+    }
+  }
+  return jsonResponse(202, { status: "creating", checkout_session_id: order.checkout_session_id });
+}
+
 async function getTransactionStatus(transactionId) {
   if (!transactionId || !/^[A-Za-z0-9_-]{1,100}$/.test(String(transactionId))) {
     throw Object.assign(new Error("transaction id is invalid"), { statusCode: 400 });
@@ -107,32 +166,114 @@ exports.handler = async function handler(event) {
   try {
     if (event.httpMethod === "POST") {
       const body = parseRequestBody(event);
+      if (body.action === "checkout-session") {
+        return await createCheckoutSession();
+      }
+
       const payment = validatePayment(body.payload || body);
+      const sessionId = String(body.checkout_session_id || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+        return jsonResponse(400, { message: "checkout_session_id is required and must be valid" });
+      }
+      const existingEntry = await getOrderByIdWithMetadata(sessionId);
+      if (!existingEntry?.data) {
+        return jsonResponse(404, { message: "Checkout session was not found" });
+      }
+
+      const existingOrder = existingEntry.data;
+      const customerFingerprint = getCustomerFingerprint(payment.customer);
+      if (
+        (existingOrder.amount != null && Number(existingOrder.amount) !== payment.amount) ||
+        (existingOrder.description && existingOrder.description !== payment.description) ||
+        (existingOrder.payment_method && existingOrder.payment_method !== "pix") ||
+        (existingOrder.customer_fingerprint && existingOrder.customer_fingerprint !== customerFingerprint)
+      ) {
+        return jsonResponse(409, {
+          code: "CHECKOUT_SESSION_MISMATCH",
+          message: "This checkout session is already associated with another purchase",
+        });
+      }
+
+      if (existingOrder.transaction_id) return getReusablePayment(existingOrder);
+      if (existingOrder.status === "creating" && !isReservationExpired(existingOrder)) {
+        return getReusablePayment(existingOrder);
+      }
+
+      const reservationOrder = {
+        ...existingOrder,
+        order_id: sessionId,
+        checkout_session_id: sessionId,
+        status: "creating",
+        payment_method: "pix",
+        amount: payment.amount,
+        description: payment.description,
+        customer_fingerprint: customerFingerprint,
+        created_at: new Date().toISOString(),
+      };
+      const reservation = await reserveOrder(reservationOrder, existingEntry.etag);
+      if (!reservation.modified) {
+        const latestEntry = await getOrderByIdWithMetadata(sessionId);
+        if (!latestEntry?.data) return jsonResponse(404, { message: "Checkout session was not found" });
+        const latestOrder = latestEntry.data;
+        if (
+          Number(latestOrder.amount) !== payment.amount ||
+          latestOrder.description !== payment.description ||
+          latestOrder.customer_fingerprint !== customerFingerprint
+        ) {
+          return jsonResponse(409, {
+            code: "CHECKOUT_SESSION_MISMATCH",
+            message: "This checkout session is already associated with another purchase",
+          });
+        }
+        return getReusablePayment(latestOrder);
+      }
+
       const data = await callElevyPay(`${API_BASE_URL}/transaction.php`, {
         method: "POST",
         body: JSON.stringify({
           ...payment,
+          reference: sessionId,
           store_id: STORE_ID,
           payment_method: "pix",
           postback_url: getWebhookUrl(),
         }),
       });
+      console.info("[ElevyPay] nova cobrança criada", {
+        orderId: sessionId,
+        transactionId: data.transaction_id ? String(data.transaction_id) : null,
+      });
       if (!data.transaction_id || !data.pix_code || !data.pix_qr_code) {
+        if (data.transaction_id) {
+          await saveOrder({
+            ...reservationOrder,
+            transaction_id: String(data.transaction_id),
+            status: "pending",
+            updated_at: new Date().toISOString(),
+          }, { preserveTerminalStatus: true });
+        }
         return jsonResponse(502, { message: "ElevyPay response is missing transaction or PIX details" });
       }
       const status = String(data.status || "pending").toLowerCase();
       if (!VALID_STATUSES.has(status)) {
+        await saveOrder({
+          ...reservationOrder,
+          transaction_id: String(data.transaction_id),
+          pix_code: data.pix_code,
+          pix_qr_code: data.pix_qr_code,
+          status: "pending",
+          updated_at: new Date().toISOString(),
+        }, { preserveTerminalStatus: true });
         return jsonResponse(502, { message: "ElevyPay returned an unsupported transaction status" });
       }
-      await saveOrder({
+      const savedOrder = await saveOrder({
+        ...reservationOrder,
         transaction_id: String(data.transaction_id),
-        amount: payment.amount,
-        payment_method: "pix",
+        pix_code: data.pix_code,
+        pix_qr_code: data.pix_qr_code,
         status,
-        created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      });
-      return jsonResponse(200, data);
+      }, { preserveTerminalStatus: true });
+      return jsonResponse(200, { ...data, status: savedOrder.status });
     }
 
     if (event.httpMethod === "GET") {

@@ -1,7 +1,15 @@
 const API_BASE_URL = "https://app.elevypay.com/api/v1";
-const VALID_STATUSES = new Set(["pending", "approved", "refunded", "failed"]);
+const VALID_STATUSES = new Set([
+  "pending", "approved", "refunded", "failed", "expired", "canceled", "cancelled", "rejected", "declined",
+]);
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
-const { getOrder, saveOrder } = require("./elevypay-order-store");
+const {
+  deletePendingWebhook,
+  getOrder,
+  getOrderById,
+  saveOrder,
+  savePendingWebhook,
+} = require("./elevypay-order-store");
 
 function response(statusCode, body) {
   return { statusCode, headers: JSON_HEADERS, body: JSON.stringify(body) };
@@ -56,8 +64,32 @@ exports.handler = async function handler(event) {
       return response(409, { message: "Webhook transaction id does not match ElevyPay" });
     }
 
-    const order = await getOrder(transactionId);
-    if (!order) return response(404, { message: "Order was not found" });
+    const checkoutSessionId = String(
+      body.checkout_session_id || body.reference || providerBody.checkout_session_id || providerBody.reference || ""
+    );
+    let order = await getOrder(transactionId);
+    if (!order && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(checkoutSessionId)) {
+      order = await getOrderById(checkoutSessionId);
+    }
+    if (!order) {
+      await savePendingWebhook({
+        transaction_id: transactionId,
+        amount: body.amount,
+        payment_method: body.payment_method,
+        status: providerStatus,
+        updated_at: new Date().toISOString(),
+        ...(providerBody.paid_at ? { paid_at: providerBody.paid_at } : {}),
+      });
+      order = await getOrder(transactionId);
+      if (!order) {
+        return response(200, {
+          success: true,
+          transaction_id: transactionId,
+          status: providerStatus,
+          queued: true,
+        });
+      }
+    }
     if (order.payment_method !== "pix" || Number(order.amount) !== body.amount) {
       return response(409, { message: "Webhook does not match the stored order" });
     }
@@ -66,11 +98,15 @@ exports.handler = async function handler(event) {
     if (!alreadyCurrent) {
       await saveOrder({
         ...order,
+        order_id: order.order_id || checkoutSessionId,
+        checkout_session_id: order.checkout_session_id || order.order_id || checkoutSessionId,
+        transaction_id: transactionId,
         status: providerStatus,
         updated_at: new Date().toISOString(),
         ...(providerBody.paid_at ? { paid_at: providerBody.paid_at } : {}),
       });
     }
+    await deletePendingWebhook(transactionId);
 
     if (process.env.NODE_ENV !== "production") {
       console.info("ElevyPay webhook reconciled", { transactionId, status: providerStatus });
