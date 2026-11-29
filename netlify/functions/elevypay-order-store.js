@@ -7,6 +7,8 @@ async function getOrderStore() {
   const { getStore } = await import("@netlify/blobs");
   return getStore({
     name: STORE_NAME,
+    siteID: process.env.NETLIFY_SITE_ID,
+    token: process.env.NETLIFY_AUTH_TOKEN,
     region: process.env.NETLIFY_BLOBS_REGION || "us-east-2",
   });
 }

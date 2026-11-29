@@ -31,7 +31,92 @@ function getApiKey() {
   return key;
 }
 
+function redactForLog(value, key = "") {
+  if (/api.?key|authorization|secret|token|customer|name|email|document|phone|pix|qr.?code|copy.?paste/i.test(key)) {
+    return "[REDACTED]";
+  }
+  if (Array.isArray(value)) return value.map((item) => redactForLog(item));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([entryKey, entryValue]) => [
+        entryKey,
+        redactForLog(entryValue, entryKey),
+      ])
+    );
+  }
+  if (typeof value === "string") {
+    return value
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
+      .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[REDACTED_DOCUMENT]")
+      .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "[REDACTED_DOCUMENT]")
+      .replace(/\b(?:\+?55)?\s?\(?\d{2}\)?\s?\d{4,5}-?\d{4}\b/g, "[REDACTED_PHONE]");
+  }
+  return value;
+}
+
+function getPaymentLogSummary(payload) {
+  const customer = payload && payload.customer && typeof payload.customer === "object"
+    ? payload.customer
+    : {};
+  const document = typeof customer.document === "string" ? customer.document : "";
+  const phone = typeof customer.phone === "string" ? customer.phone : "";
+  const email = typeof customer.email === "string" ? customer.email.trim() : "";
+  return {
+    amount: payload?.amount,
+    payment_method: payload?.payment_method || "pix",
+    description: payload?.description || null,
+    customer: {
+      namePresent: typeof customer.name === "string" && Boolean(customer.name.trim()),
+      emailValid: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
+      documentDigitsOnly: /^\d+$/.test(document),
+      documentDigits: document.length,
+      phoneDigitsOnly: /^\d+$/.test(phone),
+      phoneDigits: phone.length,
+    },
+  };
+}
+
+function getRequestLogSummary(event) {
+  const rawBody = event.body || "";
+  let parsedBody = {};
+  try {
+    const body = event.isBase64Encoded
+      ? Buffer.from(rawBody, "base64").toString("utf8")
+      : rawBody;
+    parsedBody = body ? JSON.parse(body) : {};
+  } catch {
+    parsedBody = {};
+  }
+  const bodyObject = parsedBody && typeof parsedBody === "object" && !Array.isArray(parsedBody)
+    ? parsedBody
+    : {};
+  return {
+    method: event.httpMethod,
+    path: event.path,
+    bodyBytes: Buffer.byteLength(rawBody),
+    bodyKeys: Object.keys(bodyObject),
+    action: bodyObject.action || null,
+    checkout_session_id: bodyObject.checkout_session_id || null,
+  };
+}
+
 async function callElevyPay(url, options = {}) {
+  const requestBody = typeof options.body === "string"
+    ? (() => {
+        try {
+          return JSON.parse(options.body);
+        } catch {
+          return "[unparseable request body]";
+        }
+      })()
+    : options.body;
+  console.info("[ElevyPay diagnostic] outbound request", {
+    url,
+    method: options.method || "GET",
+    payload: redactForLog(requestBody),
+    payment: getPaymentLogSummary(requestBody),
+    apiKeyConfigured: Boolean(process.env.ELEVYPAY_API_KEY),
+  });
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -45,8 +130,17 @@ async function callElevyPay(url, options = {}) {
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
+    console.error("[ElevyPay diagnostic] response", {
+      httpStatus: response.status,
+      bodyFormat: "non-json",
+      bodyLength: text.length,
+    });
     throw new Error("ElevyPay returned an invalid response");
   }
+  console.info("[ElevyPay diagnostic] response", {
+    httpStatus: response.status,
+    body: redactForLog(data),
+  });
   if (!response.ok || data.success === false) {
     const error = new Error(data.message || data.error || `ElevyPay HTTP ${response.status}`);
     error.statusCode = response.ok ? 502 : 502;
@@ -163,6 +257,13 @@ async function getTransactionStatus(transactionId) {
 exports.handler = async function handler(event) {
   if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers: CORS_HEADERS, body: "" };
 
+  console.info("[ElevyPay diagnostic] function entry", {
+    ...getRequestLogSummary(event),
+    apiKeyConfigured: Boolean(process.env.ELEVYPAY_API_KEY),
+    idempotencySecretConfigured: Boolean(process.env.ORDER_IDEMPOTENCY_SECRET),
+    webhookUrlConfigured: Boolean(process.env.ELEVYPAY_WEBHOOK_URL),
+    netlifyUrlConfigured: Boolean(process.env.URL || process.env.DEPLOY_PRIME_URL),
+  });
   try {
     if (event.httpMethod === "POST") {
       const body = parseRequestBody(event);
@@ -176,6 +277,10 @@ exports.handler = async function handler(event) {
         return jsonResponse(400, { message: "checkout_session_id is required and must be valid" });
       }
       const existingEntry = await getOrderByIdWithMetadata(sessionId);
+      console.info("[ElevyPay diagnostic] checkout session lookup", {
+        checkout_session_id: sessionId,
+        found: Boolean(existingEntry?.data),
+      });
       if (!existingEntry?.data) {
         return jsonResponse(404, { message: "Checkout session was not found" });
       }
@@ -293,7 +398,11 @@ exports.handler = async function handler(event) {
 
     return jsonResponse(405, { message: "Method not allowed" });
   } catch (error) {
-    if (process.env.NODE_ENV !== "production") console.error("ElevyPay function error:", error.message);
+    console.error("[ElevyPay diagnostic] captured error", {
+      name: error.name,
+      message: redactForLog(error.message),
+      statusCode: error.statusCode || null,
+    });
     return jsonResponse(error.statusCode || 502, { message: error.message || "ElevyPay request failed" });
   }
 };
