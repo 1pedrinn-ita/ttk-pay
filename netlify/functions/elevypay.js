@@ -333,15 +333,28 @@ exports.handler = async function handler(event) {
         return getReusablePayment(latestOrder);
       }
 
-      const data = await callElevyPay(`${API_BASE_URL}/transaction.php`, {
+      const transactionEndpoint = `${API_BASE_URL}/transaction.php`;
+      const transactionPayload = {
+        ...payment,
+        reference: sessionId,
+        store_id: STORE_ID,
+        payment_method: "pix",
+        postback_url: getWebhookUrl(),
+      };
+      const requestBody = JSON.stringify(transactionPayload);
+      const apiKey = process.env.ELEVYPAY_API_KEY || "";
+      console.info("[ElevyPay payload diagnostic]", {
+        endpoint: "transaction.php",
+        hasApiKey: Boolean(apiKey),
+        apiKeyLength: apiKey.length,
+        amount: transactionPayload.amount,
+        paymentMethod: transactionPayload.payment_method,
+        hasProductHash: Object.prototype.hasOwnProperty.call(transactionPayload, "productHash"),
+        payloadFields: Object.keys(transactionPayload),
+      });
+      const data = await callElevyPay(transactionEndpoint, {
         method: "POST",
-        body: JSON.stringify({
-          ...payment,
-          reference: sessionId,
-          store_id: STORE_ID,
-          payment_method: "pix",
-          postback_url: getWebhookUrl(),
-        }),
+        body: requestBody,
       });
       console.info("[ElevyPay] nova cobrança criada", {
         orderId: sessionId,
