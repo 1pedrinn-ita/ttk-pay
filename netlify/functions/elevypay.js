@@ -117,6 +117,19 @@ async function callElevyPay(url, options = {}) {
     payment: getPaymentLogSummary(requestBody),
     apiKeyConfigured: Boolean(process.env.ELEVYPAY_API_KEY),
   });
+  if (url === `${API_BASE_URL}/transaction.php`) {
+    const payload = requestBody && typeof requestBody === "object" && !Array.isArray(requestBody)
+      ? requestBody
+      : {};
+    console.log("[ElevyPay request diagnostic]", {
+      hasApiKey: Boolean(process.env.ELEVYPAY_API_KEY),
+      apiKeyLength: process.env.ELEVYPAY_API_KEY?.length || 0,
+      payloadKeys: Object.keys(payload),
+      hasProductHash: Boolean(payload.productHash),
+      amount: payload.amount,
+      paymentMethod: payload.payment_method,
+    });
+  }
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -342,16 +355,6 @@ exports.handler = async function handler(event) {
         postback_url: getWebhookUrl(),
       };
       const requestBody = JSON.stringify(transactionPayload);
-      const apiKey = process.env.ELEVYPAY_API_KEY || "";
-      console.info("[ElevyPay payload diagnostic]", {
-        endpoint: "transaction.php",
-        hasApiKey: Boolean(apiKey),
-        apiKeyLength: apiKey.length,
-        amount: transactionPayload.amount,
-        paymentMethod: transactionPayload.payment_method,
-        hasProductHash: Object.prototype.hasOwnProperty.call(transactionPayload, "productHash"),
-        payloadFields: Object.keys(transactionPayload),
-      });
       const data = await callElevyPay(transactionEndpoint, {
         method: "POST",
         body: requestBody,
