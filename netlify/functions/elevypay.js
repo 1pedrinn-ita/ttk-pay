@@ -32,7 +32,7 @@ function getApiKey() {
 }
 
 function redactForLog(value, key = "") {
-  if (/api.?key|authorization|secret|token|customer|name|email|document|phone|pix|qr.?code|copy.?paste/i.test(key)) {
+  if (/api.?key|authorization|secret|token|product.?hash|customer|name|email|document|phone|pix|qr.?code|copy.?paste/i.test(key)) {
     return "[REDACTED]";
   }
   if (Array.isArray(value)) return value.map((item) => redactForLog(item));
@@ -126,6 +126,8 @@ async function callElevyPay(url, options = {}) {
       apiKeyLength: process.env.ELEVYPAY_API_KEY?.length || 0,
       payloadKeys: Object.keys(payload),
       hasProductHash: Boolean(payload.productHash),
+      productHashConfigured: Boolean(process.env.ELEVYPAY_PRODUCT_HASH),
+      productHashLength: process.env.ELEVYPAY_PRODUCT_HASH?.length || 0,
       amount: payload.amount,
       paymentMethod: payload.payment_method,
     });
@@ -349,6 +351,7 @@ exports.handler = async function handler(event) {
       const transactionEndpoint = `${API_BASE_URL}/transaction.php`;
       const transactionPayload = {
         ...payment,
+        productHash: process.env.ELEVYPAY_PRODUCT_HASH,
         reference: sessionId,
         store_id: STORE_ID,
         payment_method: "pix",
